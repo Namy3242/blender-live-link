@@ -75,6 +75,22 @@ class LIVELINK_OT_stop(Operator):
         return {"FINISHED"}
 
 
+class LIVELINK_OT_reset_pose(Operator):
+    bl_idname = "live_link.reset_pose"
+    bl_label = "Reset Pose"
+    bl_description = "動作開始前に保持した位置・回転に戻す"
+
+    def execute(self, context):
+        if state.runtime["running"]:
+            stop()
+        count = drivers.restore_snapshot()
+        if count == 0:
+            self.report({"INFO"}, "保持された姿勢がありません")
+        else:
+            self.report({"INFO"}, f"{count} 件を開始前の姿勢に戻しました")
+        return {"FINISHED"}
+
+
 class LIVELINK_OT_create_target(Operator):
     bl_idname = "live_link.create_target"
     bl_label = "Create Target Empty"

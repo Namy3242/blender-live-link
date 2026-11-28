@@ -19,6 +19,11 @@ runtime = {
     # 平滑化の現在値キャッシュ（キー: オブジェクト名 / ボーン名）
     "smooth_pos": {},
     "smooth_joint": {},
+    # 動作開始前の姿勢スナップショット（リセット用）
+    # objects: name -> (location, rotation_euler, rotation_mode)
+    # bones:   (armature_name, bone_name) -> (rotation_euler, rotation_mode)
+    "snapshot_objects": {},
+    "snapshot_bones": {},
 }
 
 
@@ -40,3 +45,5 @@ def reset():
     runtime["last_error"] = ""
     runtime["smooth_pos"] = {}
     runtime["smooth_joint"] = {}
+    runtime["snapshot_objects"] = {}
+    runtime["snapshot_bones"] = {}

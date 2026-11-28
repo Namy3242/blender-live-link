@@ -44,5 +44,6 @@ class LIVELINK_PT_panel(Panel):
         else:
             row.operator("live_link.start", icon="PLAY")
             layout.label(text="STOPPED", icon="PAUSE")
+        layout.operator("live_link.reset_pose", icon="LOOP_BACK")
         if state.runtime["last_error"]:
             layout.label(text=state.runtime["last_error"], icon="ERROR")

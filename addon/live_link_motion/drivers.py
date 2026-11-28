@@ -15,6 +15,55 @@ _AXIS_INDEX = {"X": 0, "Y": 1, "Z": 2}
 _EULER_MODES = {"XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"}
 
 
+# ---------------------------------------------------------------------------
+# スナップショット（動作前の姿勢保持とリセット）
+# 初めて触るオブジェクト／ボーンは、変更する直前に現在値を記録する。
+# ---------------------------------------------------------------------------
+def _capture_object(obj):
+    snap = state.runtime["snapshot_objects"]
+    if obj.name not in snap:
+        snap[obj.name] = (
+            tuple(obj.location),
+            tuple(obj.rotation_euler),
+            obj.rotation_mode,
+        )
+
+
+def _capture_bone(armature, pbone):
+    snap = state.runtime["snapshot_bones"]
+    key = (armature.name, pbone.name)
+    if key not in snap:
+        snap[key] = (tuple(pbone.rotation_euler), pbone.rotation_mode)
+
+
+def restore_snapshot():
+    """記録済みの全オブジェクト／ボーンを開始前の姿勢に戻す。戻した件数を返す。"""
+    count = 0
+    for name, (loc, rot, mode) in state.runtime["snapshot_objects"].items():
+        obj = bpy.data.objects.get(name)
+        if obj is None:
+            continue
+        obj.rotation_mode = mode
+        obj.location = loc
+        obj.rotation_euler = rot
+        count += 1
+    for (arm_name, bone_name), (rot, mode) in state.runtime["snapshot_bones"].items():
+        arm = bpy.data.objects.get(arm_name)
+        if arm is None or arm.type != "ARMATURE":
+            continue
+        pbone = arm.pose.bones.get(bone_name)
+        if pbone is None:
+            continue
+        pbone.rotation_mode = mode
+        pbone.rotation_euler = rot
+        count += 1
+    state.runtime["snapshot_objects"] = {}
+    state.runtime["snapshot_bones"] = {}
+    state.runtime["smooth_pos"] = {}
+    state.runtime["smooth_joint"] = {}
+    return count
+
+
 def _smooth_vec(key, goal, keep):
     cache = state.runtime["smooth_pos"]
     cur = cache.get(key)
@@ -38,6 +87,7 @@ def _smooth_scalar(key, goal, keep):
 
 
 def _apply_object(obj, spec, settings, key_prefix):
+    _capture_object(obj)
     keep = max(0.0, min(0.95, settings.smoothing))
     if "pos" in spec:
         p = spec["pos"]
@@ -51,6 +101,7 @@ def _apply_joint(armature, bone_name, axis, deg, settings):
     pbone = armature.pose.bones.get(bone_name)
     if pbone is None:
         return
+    _capture_bone(armature, pbone)
     if pbone.rotation_mode not in _EULER_MODES:
         pbone.rotation_mode = "XYZ"
     keep = max(0.0, min(0.95, settings.smoothing))
@@ -95,6 +146,7 @@ def apply_sample(sample, settings):
                 if "rot_deg" in spec:
                     pbone = armature.pose.bones.get(name)
                     if pbone is not None:
+                        _capture_bone(armature, pbone)
                         if pbone.rotation_mode not in _EULER_MODES:
                             pbone.rotation_mode = "XYZ"
                         pbone.rotation_euler = tuple(
