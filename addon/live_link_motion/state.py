@@ -1,0 +1,42 @@
+"""実行時状態（モジュールレベル）。
+
+受信スレッドから触るため、RNA ではなく通常の dict に置く。
+bpy へのアクセスはメインスレッド（タイマーコールバック）だけが行う。
+"""
+
+import threading
+
+runtime = {
+    "running": False,
+    "thread": None,
+    "sock": None,
+    "stop_event": None,
+    "latest": None,        # protocol.parse_packet の戻り値
+    "lock": threading.Lock(),
+    "start_time": 0.0,
+    "packet_count": 0,
+    "last_error": "",
+    # 平滑化の現在値キャッシュ（キー: オブジェクト名 / ボーン名）
+    "smooth_pos": {},
+    "smooth_joint": {},
+}
+
+
+def set_latest(sample):
+    with runtime["lock"]:
+        runtime["latest"] = sample
+        runtime["packet_count"] += 1
+
+
+def get_latest():
+    with runtime["lock"]:
+        return runtime["latest"]
+
+
+def reset():
+    with runtime["lock"]:
+        runtime["latest"] = None
+        runtime["packet_count"] = 0
+    runtime["last_error"] = ""
+    runtime["smooth_pos"] = {}
+    runtime["smooth_joint"] = {}

@@ -1,54 +1,59 @@
-# Live Link Motion（Blender アドオン試作）
+# Live Link Motion（Blender アドオン）
 
-外部からリアルタイムに送られてくる位置情報で、Blender 内のオブジェクトを動かすアドオンです。
-まずは外部機器なしで試せる **デモモード** 付き。対応 Blender は 4.0 以降想定。
+外部からリアルタイムに送られてくるデータで、Blender 内のオブジェクトやボーンを動かすアドオンです。
+産業用ロボット（関節角→アーマチュア）、3Dキャラクター（ボーン駆動）、工作機械（軸オブジェクト）への展開を想定した構成になっています。対応 Blender は 4.0 以降想定。
+
+## フォルダ構成
+
+```
+addon/live_link_motion/   アドオン本体（このフォルダを zip 化してインストール）
+  __init__.py             登録・bl_info
+  settings.py             パネルの設定項目
+  panel.py                サイドバーの UI
+  operators.py            Start/Stop・タイマー駆動・テスト用リグ生成
+  receivers.py            UDP 受信スレッド（bpy に触らない）
+  protocol.py             受信 JSON の解析（bpy 非依存）
+  signals.py              内蔵デモ信号
+  drivers.py              オブジェクト／ボーンへの反映（メインスレッド）
+  state.py                実行時状態
+tools/
+  sender_demo.py          位置・回転の送信テスト
+  sender_robot_demo.py    関節角（J1〜J6）の送信テスト
+docs/
+  protocol.md             通信プロトコル仕様
+```
 
 ## インストール
 
-1. `live_link_motion.zip` を用意する（中身は `live_link_motion.py` 1ファイル）
+1. `addon/` フォルダ内の `live_link_motion` フォルダを zip 化する（zip の直下が `live_link_motion/` になる形）
 2. Blender で Edit → Preferences → Add-ons → Install… から zip を選ぶ
 3. 「Live Link Motion」にチェックを入れて有効化
 4. 3Dビューポートのサイドバー（Nキー）に **Live Link** タブが出ます
 
-## 使い方（デモモード）
+## 試し方
 
-1. パネルの **Create Target Empty** を押す（目印の Empty が作られ、Target に入ります）
-   - 既存のオブジェクト（Cube など）を Target に選んでも OK
-2. Source = **Demo** のまま **Start** を押す → オブジェクトが自動で動き出します
-3. **Stop** で停止。Scale / Smoothing / Update Rate は動かしながら調整できます
+**デモモード（外部機器なし）**
+- 「Create Target Empty」→ Source=Demo → Start：オブジェクトが自動で動きます
+- 「Create Robot Rig (J1-J6)」→ Source=Demo → Start：簡易ロボットリグの関節が波打つように動きます（Joint Axis の既定は Z）
 
-## 使い方（UDPモード：自分のプログラムや機器から送る）
+**UDPモード（自分のプログラム・機器から）**
+- Source=UDP / JSON（既定ポート 8765）で Start し、送り側から JSON を送ります。形式は [docs/protocol.md](docs/protocol.md) を参照
+- 動作確認: `python3 tools/sender_demo.py`（位置）、`python3 tools/sender_robot_demo.py`（関節角）
 
-1. Source = **UDP / JSON**、Port = 8765（既定）にして Start
-2. 送り側から以下の JSON を UDP で送ります（30〜60Hz 目安）
+## 対象別のつなぎ方
 
-```json
-{"pos": [x, y, z]}
-{"pos": [x, y, z], "rot_deg": [rx, ry, rz]}
-```
+- **産業用ロボット**: ボーン名を J1〜J6 にして `joints_deg` で関節角（度）を送る
+- **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定
+- **工作機械**: 各軸を別オブジェクトにし、`objects` で名前指定して位置を送る
 
-- `pos` は Blender の座標系（Z-up）そのまま、単位はメートル想定
-- `rot_deg` はオイラー角（度、XYZ）。不要なら省略可
-- 座標系が違う機器（Y-up、右手/左手の違いなど）は、送り側で変換するか、Scale と合わせて今後の拡張で軸マッピングを追加してください
+## 仕組みの要点
 
-動作確認用に、円軌道を送り続けるサンプルがあります（Blender の外で実行）:
+- 受信は専用スレッド、最新パケットのみ保持。Blender への反映はタイマー（メインスレッド）でのみ行う（bpy はスレッドセーフではないため）
+- Smoothing は指数平滑。Scale・更新レートはパネルで調整可能
 
-```bash
-python3 sender_demo.py            # 127.0.0.1:8765 へ送信
-python3 sender_demo.py 192.168.1.10 8765   # 別マシンの Blender へ
-```
+## 今後の拡張候補
 
-## 仕組み
-
-- 受信は専用スレッドで行い、最新パケットだけを保持（古いものは捨てる）
-- Blender 本体への反映は `bpy.app.timers` のコールバック（メインスレッド）で実施
-  - bpy はスレッドセーフではないため、スレッドから直接オブジェクトを触らないのが要点
-- Smoothing は指数平滑（現在位置から目標へ少しずつ寄せる）
-
-## 次に足せるもの
-
-- OSC 対応（スマホのセンサーアプリから直接姿勢を送る）
-- 軸マッピング（X/Y/Z の入れ替え・符号反転）をパネルで設定
-- 複数オブジェクト対応（IDごとに別オブジェクトへ）
-- 記録機能（受信した動きをキーフレームにベイク）
-- 関節角度を受けてアーマチュアのボーンを駆動（FK表示）
+- OSC 対応（スマホのセンサーアプリ等）
+- 軸マッピング（座標系変換）をパネル設定に
+- 受信した動きのキーフレーム記録（ベイク）
+- 関節のリミット（可動範囲）チェックと警告表示

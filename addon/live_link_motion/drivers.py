@@ -1,0 +1,119 @@
+"""サンプルを Blender のオブジェクト／ボーンへ反映する（メインスレッド専用）。
+
+ドライバの考え方:
+- Object driver : Target オブジェクト + "objects" の名前指定（工作機械の軸など）
+- Bone driver   : Target アーマチュアのポーズボーン（産ロボの関節・キャラのリグ）
+"""
+
+import math
+
+import bpy
+
+from . import state
+
+_AXIS_INDEX = {"X": 0, "Y": 1, "Z": 2}
+_EULER_MODES = {"XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"}
+
+
+def _smooth_vec(key, goal, keep):
+    cache = state.runtime["smooth_pos"]
+    cur = cache.get(key)
+    if cur is None:
+        cache[key] = goal
+        return goal
+    new = tuple(c + (g - c) * (1.0 - keep) for c, g in zip(cur, goal))
+    cache[key] = new
+    return new
+
+
+def _smooth_scalar(key, goal, keep):
+    cache = state.runtime["smooth_joint"]
+    cur = cache.get(key)
+    if cur is None:
+        cache[key] = goal
+        return goal
+    new = cur + (goal - cur) * (1.0 - keep)
+    cache[key] = new
+    return new
+
+
+def _apply_object(obj, spec, settings, key_prefix):
+    keep = max(0.0, min(0.95, settings.smoothing))
+    if "pos" in spec:
+        p = spec["pos"]
+        goal = (p[0] * settings.scale, p[1] * settings.scale, p[2] * settings.scale)
+        obj.location = _smooth_vec(key_prefix + obj.name, goal, keep)
+    if "rot_deg" in spec and settings.apply_rotation:
+        obj.rotation_euler = tuple(math.radians(a) for a in spec["rot_deg"])
+
+
+def _apply_joint(armature, bone_name, axis, deg, settings):
+    pbone = armature.pose.bones.get(bone_name)
+    if pbone is None:
+        return
+    if pbone.rotation_mode not in _EULER_MODES:
+        pbone.rotation_mode = "XYZ"
+    keep = max(0.0, min(0.95, settings.smoothing))
+    value = _smooth_scalar(f"{armature.name}:{bone_name}:{axis}", deg, keep)
+    euler = list(pbone.rotation_euler)
+    euler[_AXIS_INDEX[axis]] = math.radians(value)
+    pbone.rotation_euler = euler
+
+
+def apply_sample(sample, settings):
+    if sample is None:
+        return
+
+    target = settings.target
+
+    # --- Target オブジェクト（pos / rot_deg） ---
+    if target is not None and ("pos" in sample or "rot_deg" in sample):
+        spec = {}
+        if "pos" in sample:
+            spec["pos"] = sample["pos"]
+        if "rot_deg" in sample:
+            spec["rot_deg"] = sample["rot_deg"]
+        _apply_object(target, spec, settings, "target:")
+
+    # --- 名前指定オブジェクト（工作機械の軸・複数体） ---
+    if settings.enable_objects and "objects" in sample:
+        for name, spec in sample["objects"].items():
+            obj = bpy.data.objects.get(name)
+            if obj is not None:
+                _apply_object(obj, spec, settings, "obj:")
+
+    # --- ボーン（産ロボの関節 / キャラのリグ） ---
+    armature = target if (target is not None and target.type == "ARMATURE") else None
+    if armature is None and (settings.enable_bones or "joints_deg" in sample or "bones" in sample):
+        armature = _first_armature_with_bones(sample)
+    if armature is not None:
+        if "joints_deg" in sample:
+            for name, deg in sample["joints_deg"].items():
+                _apply_joint(armature, name, settings.joint_axis, deg, settings)
+        if "bones" in sample:
+            for name, spec in sample["bones"].items():
+                if "rot_deg" in spec:
+                    pbone = armature.pose.bones.get(name)
+                    if pbone is not None:
+                        if pbone.rotation_mode not in _EULER_MODES:
+                            pbone.rotation_mode = "XYZ"
+                        pbone.rotation_euler = tuple(
+                            math.radians(a) for a in spec["rot_deg"]
+                        )
+                else:
+                    _apply_joint(armature, name, spec["axis"], spec["deg"], settings)
+
+
+def _first_armature_with_bones(sample):
+    """Target 未指定時、サンプルのボーン名を持つアーマチュアを探す。"""
+    names = set()
+    if "joints_deg" in sample:
+        names.update(sample["joints_deg"].keys())
+    if "bones" in sample:
+        names.update(sample["bones"].keys())
+    if not names:
+        return None
+    for obj in bpy.data.objects:
+        if obj.type == "ARMATURE" and any(n in obj.pose.bones for n in names):
+            return obj
+    return None

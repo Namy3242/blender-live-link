@@ -1,0 +1,76 @@
+import bpy
+from bpy.props import (
+    BoolProperty,
+    EnumProperty,
+    FloatProperty,
+    IntProperty,
+    PointerProperty,
+)
+from bpy.types import PropertyGroup
+
+
+class LiveLinkSettings(PropertyGroup):
+    target: PointerProperty(
+        name="Target",
+        description="動かすオブジェクト（アーマチュアを選ぶとボーン駆動も有効）",
+        type=bpy.types.Object,
+    )
+    mode: EnumProperty(
+        name="Source",
+        items=[
+            ("DEMO", "Demo", "内蔵デモ信号で動かす"),
+            ("UDP", "UDP / JSON", "UDPでJSONパケットを受信する"),
+        ],
+        default="DEMO",
+    )
+    udp_port: IntProperty(
+        name="UDP Port",
+        default=8765,
+        min=1024,
+        max=65535,
+    )
+    scale: FloatProperty(
+        name="Scale",
+        description="受信座標にかける倍率",
+        default=1.0,
+        min=0.001,
+        max=1000.0,
+    )
+    smoothing: FloatProperty(
+        name="Smoothing",
+        description="0=そのまま, 大きいほど滑らか（最大0.95）",
+        default=0.5,
+        min=0.0,
+        max=0.95,
+    )
+    rate_hz: IntProperty(
+        name="Update Rate (Hz)",
+        default=60,
+        min=1,
+        max=120,
+    )
+    apply_rotation: BoolProperty(
+        name="Apply Rotation",
+        description="rot_deg が届いたら回転も反映する",
+        default=True,
+    )
+    enable_objects: BoolProperty(
+        name="Named Objects",
+        description='"objects" の名前指定オブジェクト駆動を有効にする',
+        default=True,
+    )
+    enable_bones: BoolProperty(
+        name="Bones (Armature)",
+        description='"joints_deg" / "bones" のボーン駆動を有効にする',
+        default=True,
+    )
+    joint_axis: EnumProperty(
+        name="Joint Axis",
+        description="joints_deg の回転軸（ボーンのローカル軸）",
+        items=[
+            ("X", "X", ""),
+            ("Y", "Y", ""),
+            ("Z", "Z", ""),
+        ],
+        default="Z",
+    )
