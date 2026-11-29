@@ -1,4 +1,4 @@
-# Live Link Motion プロトコル仕様（v0.2）
+# Live Link Motion プロトコル仕様（v0.6）
 
 UDP で JSON を送ります（既定ポート 8765、30〜60Hz 目安）。最新パケットが常に優先され、古いものは捨てられます。
 
@@ -9,8 +9,9 @@ UDP で JSON を送ります（既定ポート 8765、30〜60Hz 目安）。最�
 | `pos` | Target オブジェクトの位置 `[x, y, z]`（Blender 座標系・Z-up、メートル想定） |
 | `rot_deg` | Target のオイラー角 `[rx, ry, rz]`（度、XYZ） |
 | `objects` | 名前指定オブジェクトの辞書。工作機械の各軸や複数モデル用。各値は `{"pos": [...], "rot_deg": [...]}` |
-| `joints_deg` | 関節角の辞書 `{"J1": 30.0, ...}`（度）。キー＝ボーン名。回転軸はパネルの Joint Axis で一括指定 |
-| `bones` | ボーン個別指定。`{"bone": {"axis": "Z", "deg": 45.0}}` または `{"bone": [rx, ry, rz]}` |
+| `joints_deg` | 関節角の辞書 `{"J1": 30.0, ...}`（度）。キー＝ボーン名。回転軸はパネルの Joint Axis で一括指定。全ターゲットのアーマチュアへ同報 |
+| `bones` | ボーン個別指定。`{"bone": {"axis": "Z", "deg": 45.0}}` または `{"bone": [rx, ry, rz]}`。全ターゲットのアーマチュアへ同報 |
+| `targets` | ターゲット別指定。キー＝オブジェクト名、値に `pos`／`rot_deg`／`joints_deg`／`bones` を入れる。そのオブジェクトにだけ届く（パネルへの登録は不要）。同報と併用した場合は `targets` 側が後に適用され優先される |
 
 ## 例
 
@@ -26,11 +27,16 @@ UDP で JSON を送ります（既定ポート 8765、30〜60Hz 目安）。最�
 {"objects": {"axis_X": {"pos": [0.35, 0, 0]}, "axis_Z": {"pos": [0, 0, 0.12]}}}
 ```
 
+```json
+{"targets": {"RobotA": {"joints_deg": {"J1": 30.0}}, "RobotB": {"joints_deg": {"J1": -10.0}}}}
+```
+
 ## 対象別のつなぎ方
 
 - **産業用ロボット**: アーマチュアのボーン名を J1〜JN（実機の関節名）にし、`joints_deg` で関節角を送る。軸数 N は任意（パネルの Robot Axes、デフォルト 6）。ボーンのローカル軸のうち関節軸に合うものを Joint Axis で選ぶ
 - **3Dキャラクター**: リグのボーン名で `bones` を使う。軸がボーンごとに違う場合は `{"axis": ..., "deg": ...}` 形式が便利。付属のテストリグ（Create Character Rig）のボーン名は Hips／Spine／Chest／Neck／Head／Shoulder.L／UpperArm.L／ForeArm.L／Hand.L／Thigh.L／Shin.L／Foot.L（.R も同様）の19本
 - **工作機械**: X/Y/Z軸や主軸を別オブジェクトとしてモデル化し、`objects` で名前指定する。各軸の移動は `pos` の絶対座標で送る
+- **ターゲット別**: 複数台に別々の値を送りたい場合は `targets` を使う（キー＝オブジェクト名）。同報（`joints_deg` 等）と `targets` を同じパケットに入れた場合、そのオブジェクトについては `targets` の値が優先される
 
 ## 座標系の注意
 

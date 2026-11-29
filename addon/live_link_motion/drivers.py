@@ -3,6 +3,7 @@
 ドライバの考え方:
 - Object driver : Target + Additional Targets（複数可）+ "objects" の名前指定
 - Bone driver   : ターゲット群のアーマチュア全て（産ロボの関節・キャラのリグ）
+- Per-target    : "targets" の名前指定で、対象ごとに別の値（同報より優先）
 """
 
 import math
@@ -124,6 +125,26 @@ def collect_targets(settings):
     return out
 
 
+def _apply_bones(armature, sample, settings):
+    """joints_deg / bones を1体のアーマチュアへ反映する。"""
+    if "joints_deg" in sample:
+        for name, deg in sample["joints_deg"].items():
+            _apply_joint(armature, name, settings.joint_axis, deg, settings)
+    if "bones" in sample:
+        for name, spec in sample["bones"].items():
+            if "rot_deg" in spec:
+                pbone = armature.pose.bones.get(name)
+                if pbone is not None:
+                    _capture_bone(armature, pbone)
+                    if pbone.rotation_mode not in _EULER_MODES:
+                        pbone.rotation_mode = "XYZ"
+                    pbone.rotation_euler = tuple(
+                        math.radians(a) for a in spec["rot_deg"]
+                    )
+            else:
+                _apply_joint(armature, name, spec["axis"], spec["deg"], settings)
+
+
 def apply_sample(sample, settings):
     if sample is None:
         return
@@ -156,22 +177,23 @@ def apply_sample(sample, settings):
         if found is not None:
             armatures = [found]
     for armature in armatures:
-        if "joints_deg" in sample:
-            for name, deg in sample["joints_deg"].items():
-                _apply_joint(armature, name, settings.joint_axis, deg, settings)
-        if "bones" in sample:
-            for name, spec in sample["bones"].items():
-                if "rot_deg" in spec:
-                    pbone = armature.pose.bones.get(name)
-                    if pbone is not None:
-                        _capture_bone(armature, pbone)
-                        if pbone.rotation_mode not in _EULER_MODES:
-                            pbone.rotation_mode = "XYZ"
-                        pbone.rotation_euler = tuple(
-                            math.radians(a) for a in spec["rot_deg"]
-                        )
-                else:
-                    _apply_joint(armature, name, spec["axis"], spec["deg"], settings)
+        _apply_bones(armature, sample, settings)
+
+    # --- ターゲット別指定（名前で宛先指定。同報の後に適用するので個別指定が優先） ---
+    if "targets" in sample:
+        for name, sub in sample["targets"].items():
+            obj = bpy.data.objects.get(name)
+            if obj is None:
+                continue
+            if "pos" in sub or "rot_deg" in sub:
+                spec = {}
+                if "pos" in sub:
+                    spec["pos"] = sub["pos"]
+                if "rot_deg" in sub:
+                    spec["rot_deg"] = sub["rot_deg"]
+                _apply_object(obj, spec, settings, "target:")
+            if obj.type == "ARMATURE":
+                _apply_bones(obj, sub, settings)
 
 
 def _first_armature_with_bones(sample):

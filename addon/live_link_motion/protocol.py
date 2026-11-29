@@ -11,6 +11,10 @@
   "bones": {                                 // ボーン個別指定（軸指定 or オイラー）
     "upper_arm": {"axis": "Z", "deg": 45.0},
     "hand": [rx, ry, rz]
+  },
+  "targets": {                               // ターゲット別指定（キー＝オブジェクト名）
+    "RobotA": {"joints_deg": {"J1": 30.0}},  // 中身は pos/rot_deg/joints_deg/bones
+    "RobotB": {"joints_deg": {"J1": -10.0}}
   }
 }
 
@@ -38,20 +42,8 @@ def _float(value):
         return None
 
 
-def parse_packet(data):
-    """bytes/str の JSON を受け取り、正規化済み dict か None を返す。"""
-    if isinstance(data, (bytes, bytearray)):
-        try:
-            data = data.decode("utf-8")
-        except UnicodeDecodeError:
-            return None
-    try:
-        msg = json.loads(data)
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(msg, dict):
-        return None
-
+def _parse_channels(msg):
+    """pos / rot_deg / joints_deg / bones を正規化する（targets の中身にも使う）。"""
     out = {}
 
     pos = _vec3(msg.get("pos"))
@@ -60,24 +52,6 @@ def parse_packet(data):
     rot = _vec3(msg.get("rot_deg"))
     if rot is not None:
         out["rot_deg"] = rot
-
-    objects = msg.get("objects")
-    if isinstance(objects, dict):
-        parsed_objects = {}
-        for name, spec in objects.items():
-            if not isinstance(spec, dict):
-                continue
-            entry = {}
-            p = _vec3(spec.get("pos"))
-            if p is not None:
-                entry["pos"] = p
-            r = _vec3(spec.get("rot_deg"))
-            if r is not None:
-                entry["rot_deg"] = r
-            if entry:
-                parsed_objects[str(name)] = entry
-        if parsed_objects:
-            out["objects"] = parsed_objects
 
     joints = msg.get("joints_deg")
     if isinstance(joints, dict):
@@ -104,5 +78,54 @@ def parse_packet(data):
                     parsed_bones[str(name)] = {"rot_deg": r}
         if parsed_bones:
             out["bones"] = parsed_bones
+
+    return out
+
+
+def parse_packet(data):
+    """bytes/str の JSON を受け取り、正規化済み dict か None を返す。"""
+    if isinstance(data, (bytes, bytearray)):
+        try:
+            data = data.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    try:
+        msg = json.loads(data)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(msg, dict):
+        return None
+
+    out = _parse_channels(msg)
+
+    objects = msg.get("objects")
+    if isinstance(objects, dict):
+        parsed_objects = {}
+        for name, spec in objects.items():
+            if not isinstance(spec, dict):
+                continue
+            entry = {}
+            p = _vec3(spec.get("pos"))
+            if p is not None:
+                entry["pos"] = p
+            r = _vec3(spec.get("rot_deg"))
+            if r is not None:
+                entry["rot_deg"] = r
+            if entry:
+                parsed_objects[str(name)] = entry
+        if parsed_objects:
+            out["objects"] = parsed_objects
+
+    targets = msg.get("targets")
+    if isinstance(targets, dict):
+        parsed_targets = {}
+        for name, sub in targets.items():
+            if not isinstance(sub, dict):
+                continue
+            entry = _parse_channels(sub)
+            if entry:
+                parsed_targets[str(name)] = entry
+        if parsed_targets:
+            out["targets"] = parsed_targets
 
     return out if out else None

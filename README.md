@@ -21,6 +21,7 @@ tools/
   sender_demo.py          位置・回転の送信テスト
   sender_robot_demo.py    関節角（J1〜JN、デフォルト6軸）の送信テスト
   sender_character_demo.py キャラのボーン（歩行風モーション）の送信テスト
+  sender_multi_demo.py    ターゲット別送信（targets）の送信テスト
 docs/
   protocol.md             通信プロトコル仕様
 ```
@@ -49,6 +50,7 @@ docs/
 - **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定。テスト用リグは「Create Character Rig」で生成（Hips／Spine／Chest／Neck／Head／Shoulder・UpperArm・ForeArm・Hand／Thigh・Shin・Foot の .L／.R、計19ボーン）
 - **工作機械**: 各軸を別オブジェクトにし、`objects` で名前指定して位置を送る
 - **複数ターゲット**: パネルの **Additional Targets** に登録したオブジェクト／アーマチュアにも Target と同じ信号（pos／rot_deg／joints_deg／bones）が届く。ロボットとキャラの同時駆動や、同じ関節角での複数台同期などに
+- **ターゲット別送信**: 対象ごとに違う値を送りたい場合はプロトコルの `targets`（キー＝オブジェクト名、中身は pos／rot_deg／joints_deg／bones）を使う。パネルへの登録なしでも名前で届き、同報と併用した場合は `targets` 側が優先。動作確認は `python3 tools/sender_multi_demo.py`（RobotRig と CharacterRig に別々の動きを送信）
 
 ## 仕組みの要点
 
