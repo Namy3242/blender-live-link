@@ -18,7 +18,7 @@ addon/live_link_motion/   アドオン本体（このフォルダを zip 化し�
   state.py                実行時状態
 tools/
   sender_demo.py          位置・回転の送信テスト
-  sender_robot_demo.py    関節角（J1〜J6）の送信テスト
+  sender_robot_demo.py    関節角（J1〜JN、デフォルト6軸）の送信テスト
 docs/
   protocol.md             通信プロトコル仕様
 ```
@@ -34,7 +34,7 @@ docs/
 
 **デモモード（外部機器なし）**
 - 「Create Target Empty」→ Source=Demo → Start：オブジェクトが自動で動きます
-- 「Create Robot Rig (J1-J6)」→ Source=Demo → Start：簡易ロボットリグの関節が波打つように動きます（Joint Axis の既定は Z）
+- 「Create Robot Rig」→ Source=Demo → Start：簡易ロボットリグの関節が波打つように動きます（Joint Axis の既定は Z）。軸数はパネルの **Robot Axes** で変更できます（デフォルト 6、J1〜JN）
 
 **UDPモード（自分のプログラム・機器から）**
 - Source=UDP / JSON（既定ポート 8765）で Start し、送り側から JSON を送ります。形式は [docs/protocol.md](docs/protocol.md) を参照
@@ -42,7 +42,7 @@ docs/
 
 ## 対象別のつなぎ方
 
-- **産業用ロボット**: ボーン名を J1〜J6 にして `joints_deg` で関節角（度）を送る
+- **産業用ロボット**: ボーン名を J1〜JN（軸数は任意、デフォルト 6）にして `joints_deg` で関節角（度）を送る
 - **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定
 - **工作機械**: 各軸を別オブジェクトにし、`objects` で名前指定して位置を送る
 

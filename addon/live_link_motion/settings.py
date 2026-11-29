@@ -74,3 +74,10 @@ class LiveLinkSettings(PropertyGroup):
         ],
         default="Z",
     )
+    robot_axes: IntProperty(
+        name="Robot Axes",
+        description="ロボットの軸数。Create Robot Rig が作るボーン数（J1〜JN）とデモ信号の関節数を決める",
+        default=6,
+        min=1,
+        max=16,
+    )

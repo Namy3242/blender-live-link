@@ -14,7 +14,11 @@ def _tick():
     if settings is None:
         return None
     if settings.mode == "DEMO":
-        state.set_latest(signals.demo_signal(time.monotonic() - state.runtime["start_time"]))
+        state.set_latest(
+            signals.demo_signal(
+                time.monotonic() - state.runtime["start_time"], settings.robot_axes
+            )
+        )
     drivers.apply_sample(state.get_latest(), settings)
     return 1.0 / max(1, settings.rate_hz)
 
@@ -107,10 +111,11 @@ class LIVELINK_OT_create_target(Operator):
 
 class LIVELINK_OT_create_robot_rig(Operator):
     bl_idname = "live_link.create_robot_rig"
-    bl_label = "Create Robot Rig (J1-J6)"
-    bl_description = "関節テスト用に J1〜J6 のボーンを持つ簡易アーマチュアを作る"
+    bl_label = "Create Robot Rig"
+    bl_description = "関節テスト用に J1〜JN のボーンを持つ簡易アーマチュアを作る（N は Robot Axes）"
 
     def execute(self, context):
+        count = context.scene.live_link.robot_axes
         arm_data = bpy.data.armatures.new("RobotRig")
         arm_obj = bpy.data.objects.new("RobotRig", arm_data)
         context.collection.objects.link(arm_obj)
@@ -119,7 +124,7 @@ class LIVELINK_OT_create_robot_rig(Operator):
         bpy.ops.object.mode_set(mode="EDIT")
         parent = None
         z = 0.0
-        for i in range(1, 7):
+        for i in range(1, count + 1):
             bone = arm_data.edit_bones.new(f"J{i}")
             bone.head = (0.0, 0.0, z)
             bone.tail = (0.0, 0.0, z + 0.5)
