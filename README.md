@@ -14,11 +14,13 @@ addon/live_link_motion/   アドオン本体（このフォルダを zip 化し�
   receivers.py            UDP 受信スレッド（bpy に触らない）
   protocol.py             受信 JSON の解析（bpy 非依存）
   signals.py              内蔵デモ信号
+  rigs.py                 テストリグのボーン定義（bpy 非依存）
   drivers.py              オブジェクト／ボーンへの反映（メインスレッド）
   state.py                実行時状態
 tools/
   sender_demo.py          位置・回転の送信テスト
   sender_robot_demo.py    関節角（J1〜JN、デフォルト6軸）の送信テスト
+  sender_character_demo.py キャラのボーン（歩行風モーション）の送信テスト
 docs/
   protocol.md             通信プロトコル仕様
 ```
@@ -35,6 +37,7 @@ docs/
 **デモモード（外部機器なし）**
 - 「Create Target Empty」→ Source=Demo → Start：オブジェクトが自動で動きます
 - 「Create Robot Rig」→ Source=Demo → Start：簡易ロボットリグの関節が波打つように動きます（Joint Axis の既定は Z）。軸数はパネルの **Robot Axes** で変更できます（デフォルト 6、J1〜JN）
+- 「Create Character Rig」→ Source=Demo → Start：ヒューマノイド19ボーンのリグが歩行風に腕と脚を振ります
 
 **UDPモード（自分のプログラム・機器から）**
 - Source=UDP / JSON（既定ポート 8765）で Start し、送り側から JSON を送ります。形式は [docs/protocol.md](docs/protocol.md) を参照
@@ -43,7 +46,7 @@ docs/
 ## 対象別のつなぎ方
 
 - **産業用ロボット**: ボーン名を J1〜JN（軸数は任意、デフォルト 6）にして `joints_deg` で関節角（度）を送る
-- **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定
+- **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定。テスト用リグは「Create Character Rig」で生成（Hips／Spine／Chest／Neck／Head／Shoulder・UpperArm・ForeArm・Hand／Thigh・Shin・Foot の .L／.R、計19ボーン）
 - **工作機械**: 各軸を別オブジェクトにし、`objects` で名前指定して位置を送る
 
 ## 仕組みの要点

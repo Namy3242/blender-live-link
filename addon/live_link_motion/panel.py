@@ -18,6 +18,8 @@ class LIVELINK_PT_panel(Panel):
         row = layout.row(align=True)
         row.operator("live_link.create_target", icon="EMPTY_ARROWS")
         row.operator("live_link.create_robot_rig", icon="ARMATURE_DATA")
+        row = layout.row(align=True)
+        row.operator("live_link.create_character_rig", icon="ARMATURE_DATA")
         layout.prop(settings, "robot_axes")
 
         layout.prop(settings, "mode")

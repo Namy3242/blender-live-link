@@ -22,10 +22,33 @@ _JOINT_PATTERNS = (
 )
 
 
+def character_demo_bones(t):
+    """ヒューマノイド用デモ：歩行風の腕・脚スイング＋頭と背骨の小さな動き。
+
+    キーは rigs.CHARACTER_BONES のボーン名と一致させる。
+    対象アーマチュアに同名ボーンがなければドライバ側で無視される。
+    """
+    w = t * 2.2
+    swing = math.sin(w)
+    return {
+        "Thigh.L": {"axis": "X", "deg": 24.0 * swing},
+        "Thigh.R": {"axis": "X", "deg": -24.0 * swing},
+        "Shin.L": {"axis": "X", "deg": 14.0 + 14.0 * math.sin(w - 0.7)},
+        "Shin.R": {"axis": "X", "deg": 14.0 + 14.0 * math.sin(w + math.pi - 0.7)},
+        "UpperArm.L": {"axis": "X", "deg": -18.0 * swing},
+        "UpperArm.R": {"axis": "X", "deg": 18.0 * swing},
+        "ForeArm.L": {"axis": "X", "deg": -12.0 - 6.0 * swing},
+        "ForeArm.R": {"axis": "X", "deg": -12.0 + 6.0 * swing},
+        "Head": {"axis": "X", "deg": 4.0 * math.sin(t * 1.1)},
+        "Spine": {"axis": "X", "deg": 3.0 * math.sin(w * 0.5)},
+    }
+
+
 def demo_signal(t, joint_count=6):
     """時刻 t（秒）から protocol 形式のサンプル dict を作る。
 
     joints_deg は J1〜J{joint_count} を生成する（軸数はパネルの Robot Axes）。
+    bones はヒューマノイド用デモ（歩行風モーション）。
     """
     joints = {}
     for i in range(joint_count):
@@ -43,5 +66,6 @@ def demo_signal(t, joint_count=6):
             40.0 * math.sin(t * 0.3),
         ),
         "joints_deg": joints,
+        "bones": character_demo_bones(t),
     }
     return sample

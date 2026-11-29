@@ -29,7 +29,7 @@ UDP で JSON を送ります（既定ポート 8765、30〜60Hz 目安）。最�
 ## 対象別のつなぎ方
 
 - **産業用ロボット**: アーマチュアのボーン名を J1〜JN（実機の関節名）にし、`joints_deg` で関節角を送る。軸数 N は任意（パネルの Robot Axes、デフォルト 6）。ボーンのローカル軸のうち関節軸に合うものを Joint Axis で選ぶ
-- **3Dキャラクター**: リグのボーン名で `bones` を使う。軸がボーンごとに違う場合は `{"axis": ..., "deg": ...}` 形式が便利
+- **3Dキャラクター**: リグのボーン名で `bones` を使う。軸がボーンごとに違う場合は `{"axis": ..., "deg": ...}` 形式が便利。付属のテストリグ（Create Character Rig）のボーン名は Hips／Spine／Chest／Neck／Head／Shoulder.L／UpperArm.L／ForeArm.L／Hand.L／Thigh.L／Shin.L／Foot.L（.R も同様）の19本
 - **工作機械**: X/Y/Z軸や主軸を別オブジェクトとしてモデル化し、`objects` で名前指定する。各軸の移動は `pos` の絶対座標で送る
 
 ## 座標系の注意

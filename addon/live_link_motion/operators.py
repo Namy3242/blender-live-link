@@ -4,7 +4,7 @@ import time
 import bpy
 from bpy.types import Operator
 
-from . import drivers, receivers, signals, state
+from . import drivers, receivers, rigs, signals, state
 
 
 def _tick():
@@ -133,6 +133,33 @@ class LIVELINK_OT_create_robot_rig(Operator):
                 bone.use_connect = True
             parent = bone
             z += 0.5
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+        context.scene.live_link.target = arm_obj
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_create_character_rig(Operator):
+    bl_idname = "live_link.create_character_rig"
+    bl_label = "Create Character Rig"
+    bl_description = "動作テスト用にヒューマノイド19ボーンの簡易アーマチュアを作る"
+
+    def execute(self, context):
+        arm_data = bpy.data.armatures.new("CharacterRig")
+        arm_obj = bpy.data.objects.new("CharacterRig", arm_data)
+        context.collection.objects.link(arm_obj)
+        context.view_layer.objects.active = arm_obj
+
+        bpy.ops.object.mode_set(mode="EDIT")
+        created = {}
+        for name, head, tail, parent_name, use_connect in rigs.CHARACTER_BONES:
+            bone = arm_data.edit_bones.new(name)
+            bone.head = head
+            bone.tail = tail
+            if parent_name is not None:
+                bone.parent = created[parent_name]
+                bone.use_connect = use_connect
+            created[name] = bone
         bpy.ops.object.mode_set(mode="OBJECT")
 
         context.scene.live_link.target = arm_obj
