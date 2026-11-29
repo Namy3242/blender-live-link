@@ -21,6 +21,9 @@ class LIVELINK_PT_panel(Panel):
         row = layout.row(align=True)
         row.operator("live_link.create_character_rig", icon="ARMATURE_DATA")
         layout.prop(settings, "robot_axes")
+        row = layout.row(align=True)
+        row.operator("live_link.import_urdf", icon="IMPORT")
+        row.operator("live_link.add_ik", icon="CONSTRAINT")
 
         box = layout.box()
         box.label(text="Additional Targets", icon="LINKED")

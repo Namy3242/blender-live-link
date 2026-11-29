@@ -9,6 +9,7 @@
 import math
 
 import bpy
+from mathutils import Quaternion, Vector
 
 from . import state
 
@@ -34,7 +35,12 @@ def _capture_bone(armature, pbone):
     snap = state.runtime["snapshot_bones"]
     key = (armature.name, pbone.name)
     if key not in snap:
-        snap[key] = (tuple(pbone.rotation_euler), pbone.rotation_mode)
+        snap[key] = (
+            tuple(pbone.rotation_euler),
+            pbone.rotation_mode,
+            tuple(pbone.rotation_quaternion),
+            tuple(pbone.location),
+        )
 
 
 def restore_snapshot():
@@ -48,7 +54,9 @@ def restore_snapshot():
         obj.location = loc
         obj.rotation_euler = rot
         count += 1
-    for (arm_name, bone_name), (rot, mode) in state.runtime["snapshot_bones"].items():
+    for (arm_name, bone_name), (rot, mode, quat, loc) in state.runtime[
+        "snapshot_bones"
+    ].items():
         arm = bpy.data.objects.get(arm_name)
         if arm is None or arm.type != "ARMATURE":
             continue
@@ -57,6 +65,8 @@ def restore_snapshot():
             continue
         pbone.rotation_mode = mode
         pbone.rotation_euler = rot
+        pbone.rotation_quaternion = quat
+        pbone.location = loc
         count += 1
     state.runtime["snapshot_objects"] = {}
     state.runtime["snapshot_bones"] = {}
@@ -102,10 +112,27 @@ def _apply_joint(armature, bone_name, axis, deg, settings):
     pbone = armature.pose.bones.get(bone_name)
     if pbone is None:
         return
+    # URDF 由来の関節メタデータ（ll_joint_type / ll_axis）があればそれに従う
+    joint_type = pbone["ll_joint_type"] if "ll_joint_type" in pbone else None
+    if joint_type == "fixed":
+        return
     _capture_bone(armature, pbone)
+    keep = max(0.0, min(0.95, settings.smoothing))
+    if joint_type in ("revolute", "continuous", "prismatic") and "ll_axis" in pbone:
+        value = _smooth_scalar(f"{armature.name}:{bone_name}:ll", deg, keep)
+        axis_vec = Vector(tuple(float(v) for v in pbone["ll_axis"]))
+        if axis_vec.length > 0.0:
+            axis_vec.normalize()
+            if joint_type == "prismatic":
+                # 直動関節: 値はメートルとして軸方向へ移動
+                pbone.location = axis_vec * value
+            else:
+                # 回転関節: 関節軸まわりに値（度）だけ回転
+                pbone.rotation_mode = "QUATERNION"
+                pbone.rotation_quaternion = Quaternion(axis_vec, math.radians(value))
+        return
     if pbone.rotation_mode not in _EULER_MODES:
         pbone.rotation_mode = "XYZ"
-    keep = max(0.0, min(0.95, settings.smoothing))
     value = _smooth_scalar(f"{armature.name}:{bone_name}:{axis}", deg, keep)
     euler = list(pbone.rotation_euler)
     euler[_AXIS_INDEX[axis]] = math.radians(value)

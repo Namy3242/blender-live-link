@@ -2,10 +2,11 @@ import threading
 import time
 
 import bpy
-from bpy.props import IntProperty
+from bpy.props import IntProperty, StringProperty
 from bpy.types import Operator
+from bpy_extras.io_utils import ImportHelper
 
-from . import drivers, receivers, rigs, signals, state
+from . import drivers, importer, receivers, rigs, signals, state, urdf
 
 
 def _tick():
@@ -194,4 +195,60 @@ class LIVELINK_OT_create_character_rig(Operator):
         bpy.ops.object.mode_set(mode="OBJECT")
 
         context.scene.live_link.target = arm_obj
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_import_urdf(Operator, ImportHelper):
+    bl_idname = "live_link.import_urdf"
+    bl_label = "Import URDF"
+    bl_description = "URDF からロボットのアーマチュアと形状を自動構築する"
+
+    filename_ext = ".urdf"
+    filter_glob: StringProperty(default="*.urdf", options={"HIDDEN"})
+
+    def execute(self, context):
+        try:
+            with open(self.filepath, encoding="utf-8") as fh:
+                model = urdf.parse_urdf(fh.read())
+        except (OSError, ValueError) as exc:
+            self.report({"ERROR"}, f"URDF の読み込みに失敗しました: {exc}")
+            return {"CANCELLED"}
+        arm_obj, warnings = importer.build_robot(context, model, self.filepath)
+        for warning in warnings:
+            self.report({"WARNING"}, warning)
+        self.report(
+            {"INFO"},
+            f"URDF を読み込みました: {arm_obj.name}（関節 {len(model['joints'])} 個）",
+        )
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_add_ik(Operator):
+    bl_idname = "live_link.add_ik"
+    bl_label = "Add IK Controller"
+    bl_description = "Target アーマチュアの最長チェーン末端に IK と IKTarget を追加する"
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        arm = settings.target
+        if arm is None or arm.type != "ARMATURE":
+            active = context.view_layer.objects.active
+            arm = (
+                active
+                if (active is not None and active.type == "ARMATURE")
+                else None
+            )
+        try:
+            ik_obj, tip_name, count = importer.add_ik_controller(context, arm)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        if all(item.obj is not ik_obj for item in settings.targets):
+            item = settings.targets.add()
+            item.obj = ik_obj
+        self.report(
+            {"INFO"},
+            f"IK を追加しました: 末端 {tip_name}（チェーン {count} 本）、"
+            "IKTarget を Additional Targets に登録",
+        )
         return {"FINISHED"}

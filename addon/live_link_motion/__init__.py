@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Live Link Motion",
     "author": "Muse (prototype)",
-    "version": (0, 6, 0),
+    "version": (0, 7, 0),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar > Live Link",
     "description": "外部データ（UDP/JSON）やデモ信号でオブジェクト／ボーンをリアルタイムに動かす",
@@ -24,6 +24,8 @@ _classes = (
     operators.LIVELINK_OT_create_character_rig,
     operators.LIVELINK_OT_add_target,
     operators.LIVELINK_OT_remove_target,
+    operators.LIVELINK_OT_import_urdf,
+    operators.LIVELINK_OT_add_ik,
     panel.LIVELINK_PT_panel,
 )
 

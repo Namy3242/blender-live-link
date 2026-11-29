@@ -21,7 +21,7 @@ runtime = {
     "smooth_joint": {},
     # 動作開始前の姿勢スナップショット（リセット用）
     # objects: name -> (location, rotation_euler, rotation_mode)
-    # bones:   (armature_name, bone_name) -> (rotation_euler, rotation_mode)
+    # bones:   (armature_name, bone_name) -> (rotation_euler, rotation_mode, rotation_quaternion, location)
     "snapshot_objects": {},
     "snapshot_bones": {},
 }

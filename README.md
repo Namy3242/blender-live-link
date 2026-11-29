@@ -15,6 +15,8 @@ addon/live_link_motion/   アドオン本体（このフォルダを zip 化し�
   protocol.py             受信 JSON の解析（bpy 非依存）
   signals.py              内蔵デモ信号
   rigs.py                 テストリグのボーン定義（bpy 非依存）
+  urdf.py                 URDF の解析と座標変換（bpy 非依存）
+  importer.py             URDF からアーマチュア＋形状を構築、IK 追加
   drivers.py              オブジェクト／ボーンへの反映（メインスレッド）
   state.py                実行時状態
 tools/
@@ -22,6 +24,7 @@ tools/
   sender_robot_demo.py    関節角（J1〜JN、デフォルト6軸）の送信テスト
   sender_character_demo.py キャラのボーン（歩行風モーション）の送信テスト
   sender_multi_demo.py    ターゲット別送信（targets）の送信テスト
+  sample_robot.urdf       URDF インポート確認用サンプル（回転3軸＋直動1軸）
 docs/
   protocol.md             通信プロトコル仕様
 ```
@@ -43,6 +46,11 @@ docs/
 **UDPモード（自分のプログラム・機器から）**
 - Source=UDP / JSON（既定ポート 8765）で Start し、送り側から JSON を送ります。形式は [docs/protocol.md](docs/protocol.md) を参照
 - 動作確認: `python3 tools/sender_demo.py`（位置）、`python3 tools/sender_robot_demo.py`（関節角）
+
+**URDF インポート**
+- パネルの **Import URDF** から .urdf を選ぶと、関節ツリーからアーマチュア（ボーン名＝関節名）を自動構築し、リンクの見た目（box／cylinder／sphere／mesh）も配置して Target に設定します
+- 関節軸は各ボーンに自動設定されるので、あとは関節名で `joints_deg` を送るだけです（回転＝度、直動＝メートル）。確認用サンプル: `tools/sample_robot.urdf`
+- **Add IK Controller**: Target のアーマチュアの最長チェーン末端に IK コンストレイントと IKTarget（Empty）を追加し、IKTarget を Additional Targets に登録します。IKTarget へ `pos` を送ると末端が追従します
 
 ## 対象別のつなぎ方
 
