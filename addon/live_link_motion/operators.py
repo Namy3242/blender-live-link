@@ -2,6 +2,7 @@ import threading
 import time
 
 import bpy
+from bpy.props import IntProperty
 from bpy.types import Operator
 
 from . import drivers, receivers, rigs, signals, state
@@ -58,7 +59,7 @@ class LIVELINK_OT_start(Operator):
 
     def execute(self, context):
         settings = context.scene.live_link
-        if settings.target is None and settings.mode == "DEMO":
+        if settings.mode == "DEMO" and not drivers.collect_targets(settings):
             self.report({"ERROR"}, "Target オブジェクトを選んでください")
             return {"CANCELLED"}
         start(settings)
@@ -136,6 +137,36 @@ class LIVELINK_OT_create_robot_rig(Operator):
         bpy.ops.object.mode_set(mode="OBJECT")
 
         context.scene.live_link.target = arm_obj
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_add_target(Operator):
+    bl_idname = "live_link.add_target"
+    bl_label = "Add Target"
+    bl_description = "Additional Targets に行を追加する（選択中オブジェクトがあればそれを設定）"
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        item = settings.targets.add()
+        active = context.view_layer.objects.active
+        if active is not None and all(
+            t is not active for t in drivers.collect_targets(settings)
+        ):
+            item.obj = active
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_remove_target(Operator):
+    bl_idname = "live_link.remove_target"
+    bl_label = "Remove Target"
+    bl_description = "この行を Additional Targets から外す"
+
+    index: IntProperty()
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        if 0 <= self.index < len(settings.targets):
+            settings.targets.remove(self.index)
         return {"FINISHED"}
 
 

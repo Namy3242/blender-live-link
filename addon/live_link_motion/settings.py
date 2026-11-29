@@ -1,12 +1,21 @@
 import bpy
 from bpy.props import (
     BoolProperty,
+    CollectionProperty,
     EnumProperty,
     FloatProperty,
     IntProperty,
     PointerProperty,
 )
 from bpy.types import PropertyGroup
+
+
+class LiveLinkTargetItem(PropertyGroup):
+    obj: PointerProperty(
+        name="Object",
+        description="追加で動かすオブジェクト（Target と同じ信号が届く）",
+        type=bpy.types.Object,
+    )
 
 
 class LiveLinkSettings(PropertyGroup):
@@ -80,4 +89,9 @@ class LiveLinkSettings(PropertyGroup):
         default=6,
         min=1,
         max=16,
+    )
+    targets: CollectionProperty(
+        name="Additional Targets",
+        description="Target に加えて同じ信号で動かすオブジェクトのリスト",
+        type=LiveLinkTargetItem,
     )

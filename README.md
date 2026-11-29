@@ -48,6 +48,7 @@ docs/
 - **産業用ロボット**: ボーン名を J1〜JN（軸数は任意、デフォルト 6）にして `joints_deg` で関節角（度）を送る
 - **3Dキャラクター**: `bones` でボーンごとに軸＋角度、またはオイラー角を指定。テスト用リグは「Create Character Rig」で生成（Hips／Spine／Chest／Neck／Head／Shoulder・UpperArm・ForeArm・Hand／Thigh・Shin・Foot の .L／.R、計19ボーン）
 - **工作機械**: 各軸を別オブジェクトにし、`objects` で名前指定して位置を送る
+- **複数ターゲット**: パネルの **Additional Targets** に登録したオブジェクト／アーマチュアにも Target と同じ信号（pos／rot_deg／joints_deg／bones）が届く。ロボットとキャラの同時駆動や、同じ関節角での複数台同期などに
 
 ## 仕組みの要点
 

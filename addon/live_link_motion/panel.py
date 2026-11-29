@@ -22,6 +22,15 @@ class LIVELINK_PT_panel(Panel):
         row.operator("live_link.create_character_rig", icon="ARMATURE_DATA")
         layout.prop(settings, "robot_axes")
 
+        box = layout.box()
+        box.label(text="Additional Targets", icon="LINKED")
+        for i, item in enumerate(settings.targets):
+            row = box.row(align=True)
+            row.prop(item, "obj", text="")
+            op = row.operator("live_link.remove_target", text="", icon="X")
+            op.index = i
+        box.operator("live_link.add_target", icon="ADD")
+
         layout.prop(settings, "mode")
         if settings.mode == "UDP":
             layout.prop(settings, "udp_port")

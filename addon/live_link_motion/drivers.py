@@ -1,8 +1,8 @@
 """サンプルを Blender のオブジェクト／ボーンへ反映する（メインスレッド専用）。
 
 ドライバの考え方:
-- Object driver : Target オブジェクト + "objects" の名前指定（工作機械の軸など）
-- Bone driver   : Target アーマチュアのポーズボーン（産ロボの関節・キャラのリグ）
+- Object driver : Target + Additional Targets（複数可）+ "objects" の名前指定
+- Bone driver   : ターゲット群のアーマチュア全て（産ロボの関節・キャラのリグ）
 """
 
 import math
@@ -111,20 +111,34 @@ def _apply_joint(armature, bone_name, axis, deg, settings):
     pbone.rotation_euler = euler
 
 
+def collect_targets(settings):
+    """Target（主）＋ Additional Targets を、名前で重複を除き順序を保って返す。"""
+    out = []
+    seen = set()
+    candidates = [settings.target]
+    candidates += [item.obj for item in getattr(settings, "targets", [])]
+    for obj in candidates:
+        if obj is not None and obj.name not in seen:
+            seen.add(obj.name)
+            out.append(obj)
+    return out
+
+
 def apply_sample(sample, settings):
     if sample is None:
         return
 
-    target = settings.target
+    targets = collect_targets(settings)
 
-    # --- Target オブジェクト（pos / rot_deg） ---
-    if target is not None and ("pos" in sample or "rot_deg" in sample):
+    # --- 全ターゲットへ（pos / rot_deg） ---
+    if "pos" in sample or "rot_deg" in sample:
         spec = {}
         if "pos" in sample:
             spec["pos"] = sample["pos"]
         if "rot_deg" in sample:
             spec["rot_deg"] = sample["rot_deg"]
-        _apply_object(target, spec, settings, "target:")
+        for obj in targets:
+            _apply_object(obj, spec, settings, "target:")
 
     # --- 名前指定オブジェクト（工作機械の軸・複数体） ---
     if settings.enable_objects and "objects" in sample:
@@ -133,11 +147,15 @@ def apply_sample(sample, settings):
             if obj is not None:
                 _apply_object(obj, spec, settings, "obj:")
 
-    # --- ボーン（産ロボの関節 / キャラのリグ） ---
-    armature = target if (target is not None and target.type == "ARMATURE") else None
-    if armature is None and (settings.enable_bones or "joints_deg" in sample or "bones" in sample):
-        armature = _first_armature_with_bones(sample)
-    if armature is not None:
+    # --- ボーン（産ロボの関節 / キャラのリグ）: ターゲット群のアーマチュア全てへ ---
+    armatures = [obj for obj in targets if obj.type == "ARMATURE"]
+    if not armatures and (
+        settings.enable_bones or "joints_deg" in sample or "bones" in sample
+    ):
+        found = _first_armature_with_bones(sample)
+        if found is not None:
+            armatures = [found]
+    for armature in armatures:
         if "joints_deg" in sample:
             for name, deg in sample["joints_deg"].items():
                 _apply_joint(armature, name, settings.joint_axis, deg, settings)
