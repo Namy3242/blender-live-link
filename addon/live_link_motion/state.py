@@ -24,6 +24,10 @@ runtime = {
     # bones:   (armature_name, bone_name) -> (rotation_euler, rotation_mode, rotation_quaternion, location)
     "snapshot_objects": {},
     "snapshot_bones": {},
+    # 干渉チェックの最新結果（monitor.run_check が書く。None は未実施）
+    "collision": None,
+    # ハイライト中のボーン: (armature_name, bone_name) -> 元のパレット名
+    "colored_bones": {},
 }
 
 

@@ -6,7 +6,7 @@ from bpy.props import IntProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ImportHelper
 
-from . import drivers, importer, receivers, rigs, signals, state, urdf
+from . import drivers, importer, monitor, receivers, rigs, signals, state, urdf
 
 
 def _tick():
@@ -22,12 +22,22 @@ def _tick():
             )
         )
     drivers.apply_sample(state.get_latest(), settings)
+    if settings.enable_collision:
+        result = monitor.run_check(settings)
+        if settings.stop_on_collision and result["level"] == "collision":
+            worst = result["worst"]
+            stop(clear=False)
+            state.runtime["last_error"] = (
+                f"干渉を検出して停止しました: {worst['a']} x {worst['b']}"
+            )
+            return None
     return 1.0 / max(1, settings.rate_hz)
 
 
 def start(settings):
     if state.runtime["running"]:
         return
+    monitor.clear_highlights()
     state.reset()
     state.runtime["start_time"] = time.monotonic()
     if settings.mode == "UDP":
@@ -45,12 +55,14 @@ def start(settings):
         bpy.app.timers.register(_tick, first_interval=0.0)
 
 
-def stop():
+def stop(clear=True):
     state.runtime["running"] = False
     if state.runtime["stop_event"] is not None:
         state.runtime["stop_event"].set()
     if bpy.app.timers.is_registered(_tick):
         bpy.app.timers.unregister(_tick)
+    if clear:
+        monitor.clear_highlights()
 
 
 class LIVELINK_OT_start(Operator):
@@ -251,4 +263,63 @@ class LIVELINK_OT_add_ik(Operator):
             f"IK を追加しました: 末端 {tip_name}（チェーン {count} 本）、"
             "IKTarget を Additional Targets に登録",
         )
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_check_collision(Operator):
+    bl_idname = "live_link.check_collision"
+    bl_label = "Check Now"
+    bl_description = "現在の姿勢で干渉チェックを1回だけ行う"
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        result = monitor.run_check(settings)
+        if result["capsules"] == 0:
+            self.report({"WARNING"}, "チェック対象のボーンがありません")
+            return {"CANCELLED"}
+        worst = result["worst"]
+        if result["level"] == "collision":
+            self.report(
+                {"ERROR"},
+                f"干渉: {worst['a']} x {worst['b']}"
+                f"（{worst['clearance']:.3f} m、他 {result['count'] - 1} 件）",
+            )
+        elif result["level"] == "warning":
+            self.report(
+                {"WARNING"},
+                f"接近: {worst['a']} x {worst['b']}"
+                f"（{worst['clearance']:.3f} m、他 {result['count'] - 1} 件）",
+            )
+        else:
+            self.report({"INFO"}, "干渉・接近はありません")
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_add_obstacle(Operator):
+    bl_idname = "live_link.add_obstacle"
+    bl_label = "Add Obstacle"
+    bl_description = "Obstacles に行を追加する（選択中オブジェクトがあればそれを設定）"
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        item = settings.obstacles.add()
+        active = context.view_layer.objects.active
+        if active is not None and all(
+            o is not active for o in drivers.collect_targets(settings)
+        ):
+            item.obj = active
+        return {"FINISHED"}
+
+
+class LIVELINK_OT_remove_obstacle(Operator):
+    bl_idname = "live_link.remove_obstacle"
+    bl_label = "Remove Obstacle"
+    bl_description = "この行を Obstacles から外す"
+
+    index: IntProperty()
+
+    def execute(self, context):
+        settings = context.scene.live_link
+        if 0 <= self.index < len(settings.obstacles):
+            settings.obstacles.remove(self.index)
         return {"FINISHED"}

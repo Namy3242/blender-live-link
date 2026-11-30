@@ -95,3 +95,32 @@ class LiveLinkSettings(PropertyGroup):
         description="Target に加えて同じ信号で動かすオブジェクトのリスト",
         type=LiveLinkTargetItem,
     )
+    enable_collision: BoolProperty(
+        name="Collision Check",
+        description="毎ティック、対象ボーン同士と障害物との干渉・接近をチェックする",
+        default=False,
+    )
+    link_radius: FloatProperty(
+        name="Link Radius (m)",
+        description="ボーンをカプセルとして近似するときの半径",
+        default=0.06,
+        min=0.001,
+        max=1.0,
+    )
+    warn_distance: FloatProperty(
+        name="Warning Distance (m)",
+        description="表面同士の距離がこの値以下になったら接近（warning）とする",
+        default=0.05,
+        min=0.0,
+        max=2.0,
+    )
+    stop_on_collision: BoolProperty(
+        name="Stop on Collision",
+        description="干渉（collision）を検出したら自動で停止する",
+        default=False,
+    )
+    obstacles: CollectionProperty(
+        name="Obstacles",
+        description="干渉チェックの対象にする障害物オブジェクト（外接球で近似）",
+        type=LiveLinkTargetItem,
+    )

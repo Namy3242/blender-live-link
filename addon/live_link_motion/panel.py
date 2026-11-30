@@ -49,6 +49,40 @@ class LIVELINK_PT_panel(Panel):
         if settings.enable_bones:
             box.prop(settings, "joint_axis")
 
+        box = layout.box()
+        box.label(text="Collision Check")
+        box.prop(settings, "enable_collision")
+        if settings.enable_collision:
+            box.prop(settings, "link_radius")
+            box.prop(settings, "warn_distance")
+            box.prop(settings, "stop_on_collision")
+        box.label(text="Obstacles", icon="MESH_CUBE")
+        for i, item in enumerate(settings.obstacles):
+            row = box.row(align=True)
+            row.prop(item, "obj", text="")
+            op = row.operator("live_link.remove_obstacle", text="", icon="X")
+            op.index = i
+        box.operator("live_link.add_obstacle", icon="ADD")
+        box.operator("live_link.check_collision", icon="VIEWZOOM")
+        result = state.runtime["collision"]
+        if result is not None:
+            if result["capsules"] == 0:
+                box.label(text="対象ボーンなし", icon="INFO")
+            elif result["level"] == "ok":
+                box.label(text="干渉・接近なし", icon="CHECKMARK")
+            else:
+                worst = result["worst"]
+                label = "干渉" if result["level"] == "collision" else "接近"
+                box.label(
+                    text=(
+                        f"{label}: {worst['a']} x {worst['b']}"
+                        f" ({worst['clearance']:.3f} m)"
+                    ),
+                    icon="ERROR",
+                )
+                if result["count"] > 1:
+                    box.label(text=f"他 {result['count'] - 1} 件", icon="INFO")
+
         row = layout.row(align=True)
         if state.runtime["running"]:
             row.operator("live_link.stop", icon="SNAP_FACE")
